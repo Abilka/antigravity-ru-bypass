@@ -3,3 +3,6 @@ __pycache__/
 .DS_Store
 language_server
 language_server.bak
+windows/*.exe
+windows/*.mdb
+windows/*.pdb

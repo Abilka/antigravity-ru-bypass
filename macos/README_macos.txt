@@ -54,7 +54,7 @@ Google Antigravity
    0x10299DD80) — сначала откатите его: restore.command, либо
    скопируйте language_server.bak поверх language_server вручную.
 2. Полностью закройте Antigravity (Cmd+Q).
-3. Дважды кликните  patch.command
+3. Дважды кликните  AgPatch.command (меню) или сразу patch.command
    (или:  python3 agpatch.py
           python3 agpatch.py "/Applications/Antigravity.app/Contents/Resources/bin/language_server")
 4. Дождитесь «Пропатчено: N вхождений …» и «Переподписано ad-hoc».
@@ -119,6 +119,7 @@ Google Antigravity
 ФАЙЛЫ
 -----
   agpatch.py         — патчер (чистый Python 3, без зависимостей)
+  AgPatch.command    — двойной клик: меню (патч / откат / проверка)
   patch.command      — двойной клик: пропатчить
   restore.command    — двойной клик: откатить
   patch.sh / restore.sh

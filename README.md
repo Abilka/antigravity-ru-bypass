@@ -1,26 +1,56 @@
 # antigravity-ru-bypass
 
-Обход региональной блокировки **Google Antigravity** для macOS (Apple Silicon, arm64).
+Обход региональной блокировки **Google Antigravity** для **Windows** и **macOS** (Apple Silicon).
 
 Google выдаёт экран **«this account is ineligible to use Antigravity… not currently available in your location»** для аккаунтов из неподдерживаемых регионов. Этот набор снимает клиентскую проверку и подсказывает, как завернуть трафик через допущенный регион.
 
 > ⚠️ **Предупреждение.** Это обходит ограничения Google и нарушает их условия использования — аккаунт могут заблокировать. Используете на свой риск.
 
+## Скачай и запусти
+
+### Windows (один файл)
+
+1. Скачайте **`AgPatch-GUI.exe`** из [Releases](https://github.com/Abilka/antigravity-ru-bypass/releases) (или соберите `windows/build-gui.bat`).
+2. Если **SmartScreen** ругается: «Подробнее» → «Выполнить в любом случае» (подписи нет; исходники открыты в репозитории).
+3. Полностью закройте Antigravity.
+4. Запустите `AgPatch-GUI.exe` → путь обычно находится сам → **«Пропатчить»**.
+5. Запустите Antigravity и войдите.
+
+Откат: та же программа → **«Восстановить»** (нужен `language_server.exe.bak`).
+
+Если установка в Program Files и нет прав записи — кнопка **«От администратора»**.
+
+После **каждого обновления** Antigravity снова запускайте патчер.
+
+Ничего дополнительно ставить не нужно: используется встроенный .NET Framework 4.x (Windows 10/11).
+
+### macOS (двойной клик)
+
+1. Скачайте архив релиза (папка `macos/`) или клонируйте репозиторий.
+2. Полностью закройте Antigravity (Cmd+Q).
+3. Дважды кликните **`macos/AgPatch.command`** (меню: патч / откат / проверка)  
+   или сразу **`macos/patch.command`**.
+4. Если **Gatekeeper** не пускает: ПКМ по файлу → «Открыть» → «Открыть»,  
+   либо `xattr -dr com.apple.quarantine macos/`.
+5. Нужны системный **Python 3** и **codesign** (Command Line Tools: `xcode-select --install`).
+6. Включите VPN (см. ниже) и войдите в Antigravity.
+
+Откат: `macos/restore.command` или пункт «Восстановить» в `AgPatch.command`.
+
 ## Как это работает
 
-Патч переименовывает в бинарнике `language_server` protobuf-поле, на котором клиент строит вердикт «аккаунт не допущен»:
+Методы на Windows и macOS **разные** (разные бинарники), цель одна — убрать клиентский экран «ineligible / not available in your location».
 
-```
-ineligible  ->  inexigible     (ровно 10 байт, та же длина)
-```
+| ОС | Файл | Метод |
+|----|------|--------|
+| **Windows** | `language_server.exe` | 6 байт в `PersonalAuthValidator.Validate`: `cmp [rax+8],0 / je` → `mov [rax+8],1 / nop nop`. Поиск места через Go **pclntab** (или сигнатуру). |
+| **macOS** | `language_server` | Переименование protobuf-поля `ineligible` → `inexigible` (10 байт, та же длина) + ad-hoc `codesign`. |
 
-Замена глобальная и согласованная — одновременно меняются имя поля в protobuf-дескрипторе и Go struct-теги (`name=…`, `json=…`, `json:"…"`). Сервер по-прежнему присылает JSON с ключом `ineligibleTiers`, а клиент ищет `inexigibleTiers`, поля не находит и считает, что непригодных тарифов нет. Экран блокировки не строится.
+В обоих случаях рядом создаётся **`.bak`**. Патчер пишет только в копию логики запасного файла; «живой» оригинал Apple/Google не трогается до явной записи в установленный `language_server`.
 
-Размер файла не меняется, layout и смещения те же, откат из `.bak` — байт-в-байт. Метод совпадает с [confeden/AI Unlocker](https://github.com/confeden/Antigravity) (field rename).
+### Сеть — обязательно отдельно
 
-## Сеть — обязательно отдельно
-
-Одного патча **недостаточно** для рабочих ответов моделей: сервер Google дополнительно режет запросы по локации. Три хоста нужно завернуть через выход в допущенном регионе (VPN / прокси):
+Одного патча **недостаточно** для ответов моделей: сервер режет по локации. Заверните через VPN/прокси в допущенном регионе хотя бы:
 
 ```
 cloudcode-pa.googleapis.com
@@ -28,56 +58,42 @@ daily-cloudcode-pa.googleapis.com
 aicode.googleapis.com
 ```
 
-Поднимите VPN в поддерживаемой стране и направьте на него хотя бы эти три хоста (или весь трафик), затем пользуйтесь Antigravity.
-
-## Требования
-
-- macOS на Apple Silicon (M1/M2/M3/…)
-- Python 3 (системный; `xcode-select --install` при первом запуске, если попросит)
-- `codesign` (из тех же Command Line Tools) — для переподписи после патча
-
-Сторонних модулей Python не нужно.
-
-## Использование
-
-1. Полностью закройте Antigravity (Cmd+Q).
-2. Дважды кликните `macos/patch.command` или запустите:
-   ```bash
-   python3 macos/agpatch.py
-   # либо явный путь:
-   python3 macos/agpatch.py "/Applications/Antigravity.app/Contents/Resources/bin/language_server"
-   ```
-3. Дождитесь сообщения «Пропатчено: N вхождений …» и «Переподписано ad-hoc».
-4. Включите VPN в допущенном регионе (см. выше).
-5. Запустите Antigravity и войдите.
-
-После каждого обновления Antigravity файл перезаписывается — запустите патч снова.
-
-### Другие команды
-
-```bash
-python3 macos/agpatch.py --check    [путь]   # состояние, без записи
-python3 macos/agpatch.py --restore  [путь]   # вернуть оригинал из .bak
-python3 macos/agpatch.py --kill     [путь]   # закрыть Antigravity и пропатчить
-```
-
-## Откат
-
-Дважды кликните `macos/restore.command` или `python3 macos/agpatch.py --restore`. Вернётся точная копия из `language_server.bak` с исходной подписью Apple. Файл `.bak` создаётся при первом патче и не перезаписывается.
-
 ## Файлы
 
-| Файл | Назначение |
+| Путь | Назначение |
 |------|------------|
-| `macos/agpatch.py` | патчер (чистый Python 3, без зависимостей) |
-| `macos/patch.command` | двойной клик — пропатчить |
-| `macos/restore.command` | двойной клик — откатить |
-| `macos/patch.sh` / `macos/restore.sh` | то же из терминала |
-| `macos/README_macos.txt` | подробная инструкция |
+| `windows/AgPatch-GUI.exe` | *(сборка)* один файл с окном: путь, статус, Патч / Восстановить, лог |
+| `windows/AgPatchCore.cs` | движок патча PE/Go |
+| `windows/AgPatchGui.cs` | WinForms UI |
+| `windows/AgPatchCli.cs` | опциональный консольный вход |
+| `windows/build-gui.bat` / `build.sh` | сборка |
+| `windows/README_windows.txt` | подробности Windows |
+| `windows/tools/agybin.py` | разбор неизвестных сборок (Python + capstone) |
+| `macos/agpatch.py` | патчер macOS |
+| `macos/AgPatch.command` | двойной клик — меню |
+| `macos/patch.command` / `restore.command` | патч / откат в один клик |
+| `macos/README_macos.txt` | подробности macOS |
+
+## Сборка Windows из исходников
+
+На Windows (без Visual Studio):
+
+```bat
+windows\build-gui.bat
+```
+
+На Linux с mono: `windows/build.sh`.
+
+## Известные ограничения
+
+- После автообновления Antigravity бинарник снова стоковый — патч нужно повторить.
+- **Windows:** устаревший `.bak` от прошлой версии при новом патче **не удаляется**, а переименовывается в `.bak.YYYYMMDD-HHMMSS`, затем пишется свежий `.bak`.
+- **macOS:** текущий `agpatch.py` по умолчанию **не перезаписывает** существующий `.bak`. Если после обновления остался старый `.bak`, проверка «сравнить с .bak» может откатить **старую** сборку поверх новой. Имеет смысл перед патчем новой версии временно убрать/переименовать `.bak` или доработать патчер по аналогии с Windows (пока не сделано в этом PR-ветке без отдельного запроса).
+- GUI собрана через mono на Linux; финальную проверку на реальной Windows с установленным Antigravity нужно сделать у себя.
 
 ## Благодарности
 
-Метод переименования поля основан на подходе из открытых репозиториев сообщества, в частности [confeden/Antigravity](https://github.com/confeden/Antigravity).
+macOS field-rename — подход из сообщества, в частности [confeden/Antigravity](https://github.com/confeden/Antigravity). Windows-движок — логика AgPatch (pclntab + точечная правка инструкции).
 
 ## Лицензия
 
